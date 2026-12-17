@@ -1,0 +1,15 @@
+{
+  "name": "ai-real-fake-news-detection",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Root workspace runner for ML Service, Backend API, and Frontend UI",
+  "scripts": {
+    "dev": "node run-all.js",
+    "start": "node run-all.js --prod",
+    "backend": "npm --prefix backend run dev",
+    "frontend": "npm --prefix frontend run dev",
+    "ml": ".\\ml-model\\.venv\\Scripts\\python.exe ml-model\\app.py",
+    "build": "npm --prefix frontend run build",
+    "test:ml": "node backend/test_ml_pipeline.js"
+  }
+}

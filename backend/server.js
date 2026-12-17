@@ -1,9 +1,18 @@
+// ─── Force Google Public DNS (8.8.8.8 / 8.8.4.4) before any network activity ───
+// Mobile hotspots frequently block DNS SRV lookups required by MongoDB Atlas's
+// +srv connection string. Overriding the system resolver here ensures the Node.js
+// DNS module bypasses the carrier's broken resolver on every network switch.
+const dns = require('dns');
+dns.setServers(['8.8.8.8', '8.8.4.4']);
+// ─────────────────────────────────────────────────────────────────────────────
+
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 
 // Load environment variables before importing configuration/database
-dotenv.config();
+dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
@@ -101,9 +110,25 @@ const server = app.listen(PORT, () => {
   );
 });
 
-// Handle unhandled Promise rejections (e.g. database disconnects)
+// Handle unhandled Promise rejections.
+// For transient network/DNS errors (ECONNREFUSED, querySrv) we log and let
+// connectDB's own retry loop recover the connection rather than killing the
+// process. Only truly fatal errors (non-network, non-timeout) force a shutdown.
 process.on('unhandledRejection', (err) => {
-  console.error(`[Unhandled Rejection] Error: ${err.message}`);
+  const TRANSIENT_CODES = ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET'];
+  const isTransient =
+    TRANSIENT_CODES.some((code) => err.message?.includes(code)) ||
+    err.name === 'MongoNetworkError' ||
+    err.name === 'MongoServerSelectionError';
+
+  if (isTransient) {
+    console.warn(
+      `[Unhandled Rejection] Transient network error — server staying alive for retry: ${err.message}`
+    );
+    return; // Let connectDB retry handle recovery
+  }
+
+  console.error(`[Unhandled Rejection] Fatal error: ${err.message}`);
   server.close(() => {
     process.exit(1);
   });

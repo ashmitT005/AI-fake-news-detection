@@ -66,6 +66,7 @@ function Register() {
         if (user) {
           localStorage.setItem("user", JSON.stringify(user));
         }
+        window.dispatchEvent(new Event("authChange"));
       }
 
       setMessage(
@@ -74,7 +75,7 @@ function Register() {
       setMessageType("success");
 
       setTimeout(() => {
-        navigate("/login");
+        navigate(token ? "/analyzer" : "/login");
       }, 1500);
 
     } catch (error) {

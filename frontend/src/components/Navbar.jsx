@@ -23,6 +23,8 @@ function Navbar() {
 
   const handleLogout = () => {
     localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.dispatchEvent(new Event("authChange"));
     setIsLoggedIn(false);
     navigate("/login");
   };
